@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NDA Countdown</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#171d12">
+<link rel="icon" href="logo-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#d8d2b4;--card:#f4f0de;--ink:#222a18;--soft:#566040;--gold:#7d5c08;--line:#a9a57f}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#171d12;--card:#252e1c;--ink:#efe9cf;--soft:#aab08a;--gold:#e5b94b;--line:#46532f}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#171d12;--card:#252e1c;--ink:#efe9cf;--soft:#aab08a;--gold:#e5b94b;--line:#46532f}
+*{box-sizing:inherit;margin:0}
+html,body{height:100%}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{background:var(--bg);color:var(--ink);font-family:"Chakra Petch",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{height:100%;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:min(2.5vh,18px);padding:min(2.5vh,22px) 2.5vw}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+h1{font-size:clamp(1.1rem,3vw,2rem)}
+h2{font-size:clamp(1rem,2.5vw,1.7rem)}
+.soft{color:var(--soft)}
+#clock{font-size:clamp(1.8rem,min(7vw,11vh),5rem);font-weight:700;color:var(--gold);line-height:1}
+.tools{display:flex;gap:8px;position:relative;margin-left:auto}
+button,input,summary{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer}
+summary{list-style:none}
+.panel{position:absolute;right:0;top:calc(100% + 8px);width:260px;display:grid;gap:8px;padding:12px;background:var(--card);border:2px solid var(--gold);border-radius:12px;z-index:2}
+.exams{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2vw;min-height:0}
+section{display:flex;flex-direction:column;min-height:0;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden;text-align:center}
+.head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:2px 8px;padding:min(1.5vh,14px) 14px;background:var(--gold);color:var(--card)}
+.body{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:min(1vh,10px);padding:4px}
+.days{font-size:min(14vw,22vh);font-weight:700;line-height:1}
+.units{display:flex;gap:1vw}
+.units span{display:grid;min-width:min(11vw,100px);padding:4px;border:1px solid var(--line);border-radius:8px;font-size:clamp(.65rem,1.6vw,.95rem);color:var(--soft)}
+.units b{font-size:min(5vw,7vh);color:var(--gold);line-height:1.1}
+.strip{display:flex;align-items:center;gap:14px;padding:min(1.2vh,12px) 16px;background:var(--card);border:1px solid var(--line);border-radius:12px}
+.today{flex:1 1 240px}
+footer{justify-content:space-between}
+#date{font-size:clamp(1rem,2.5vw,1.6rem);font-weight:600}
+#today{font-size:1.3rem;color:var(--gold)}
+.bar{flex:1;height:10px;background:var(--line);border-radius:9px;overflow:hidden}
+#fill{height:100%;background:var(--gold)}
+:focus-visible{outline:3px solid var(--gold)}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>NDA Countdown</h1>
+<div class="strip today"><span>Time left today</span><b id="today"></b><div class="bar"><div id="fill"></div></div></div>
+<div class="tools">
+<button id="full">Full screen</button>
+<details><summary>Settings</summary>
+<div class="panel">
+<input type="datetime-local" id="pick" step="1" aria-label="New date and time">
+<button id="apply">Set time</button><button id="reset">Use real time</button>
+<p class="soft" id="msg" role="status"></p>
+</div>
+</details>
+</div>
+</header>
+<div class="exams">
+<section><div class="head"><h2>NDA 1</h2><span>Sun, 19 Sep 2027</span></div><div class="body"><div class="days" id="d0"></div><p id="u0"></p><div class="units" id="t0"></div></div></section>
+<section><div class="head"><h2>NDA 2</h2><span>Tue, 11 Apr 2028 (unconfirmed)</span></div><div class="body"><div class="days" id="d1"></div><p id="u1"></p><div class="units" id="t1"></div></div></section>
+</div>
+<footer class="strip"><div><p id="date"></p><p class="soft" id="note"></p></div><div id="clock"></div></footer>
+</main>
+<script>
+const exams=[new Date(2027,8,19),new Date(2028,3,11)];
+const $=id=>document.getElementById(id);
+const pad=n=>String(n).padStart(2,'0');
+const parts=ms=>{const s=Math.floor(ms/1000);return [Math.floor(s/3600)%24,Math.floor(s/60)%60,s%60].map(pad)};
+let offset=0;
+try{offset=Number(localStorage.getItem('offset'))||0}catch(e){}
+function tick(){
+  const now=new Date(Date.now()+offset);
+  $('clock').textContent=[now.getHours(),now.getMinutes(),now.getSeconds()].map(pad).join(':');
+  $('date').textContent=now.toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  $('note').textContent=offset?'Showing your custom time':'';
+  exams.forEach((exam,i)=>{
+    const left=exam-now, over=left<=0;
+    const isDay=now.toDateString()===exam.toDateString();
+    $('d'+i).textContent=isDay?'Go!':over?'Done':Math.floor(left/864e5);
+    $('u'+i).textContent=isDay?'It’s exam day. All the best!':over?'This exam date has passed':'days left';
+    $('t'+i).innerHTML=over?'':parts(left).map((v,j)=>'<span><b>'+v+'</b>'+['hours','minutes','seconds'][j]+'</span>').join('');
+  });
+  const end=new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
+  $('today').textContent=parts(end-now).join(':');
+  $('fill').style.width=Math.min(100,(end-now)/864e3)+'%';
+}
+function save(v,text){
+  offset=v;
+  try{localStorage.setItem('offset',v)}catch(e){}
+  $('msg').textContent=text;
+  tick();
+}
+$('apply').onclick=()=>{
+  const t=new Date($('pick').value).getTime();
+  if(isNaN(t)){$('msg').textContent='Pick a date and time first.';return}
+  save(t-Date.now(),'Time set.');
+};
+$('reset').onclick=()=>save(0,'Back to real time.');
+const full=$('full');
+full.hidden=!document.fullscreenEnabled||matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
+full.onclick=()=>{
+  if(document.fullscreenElement)document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(()=>{full.hidden=true});
+};
+tick();
+setInterval(tick,1000);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
